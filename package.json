@@ -22,7 +22,7 @@
     "audit:ci": "npm audit --audit-level=low",
     "version:check": "node scripts/check-version.mjs",
     "electron:dev": "vite build && electron .",
-    "electron:build": "npm run version:check && tsc --noEmit && vite build && electron-builder --win"
+    "electron:build": "npm run version:check && tsc --noEmit && vite build && electron-builder --win --publish never"
   },
   "dependencies": {
     "lucide-react": "^1.89.0",
