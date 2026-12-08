@@ -8,18 +8,21 @@
 
 .glass {
   background: rgb(var(--glass-tint) / var(--glass-tint-a));
+}
+
+/* Only the two app shells pay for a live backdrop sample. Cards, menus and
+ * controls use the cheaper .glass-soft material from styles.css. */
+.glass-app-pane {
   -webkit-backdrop-filter: blur(var(--blur-radius)) saturate(1.6);
   backdrop-filter: blur(var(--blur-radius)) saturate(1.6);
 }
 
 /* Refraction pane: SVG displacement bends the backdrop at the edges.
- * Chromium only; other engines fall back to the .glass blur above. */
-.glass-refract {
+ * Chromium only; other engines fall back to the pane blur above. */
+.glass-app-pane.glass-refract {
   backdrop-filter: url(#liquid-refraction) blur(var(--blur-radius)) saturate(1.6);
 }
 
 html.dark .glass {
   background: rgb(var(--glass-tint) / var(--glass-tint-a));
-  -webkit-backdrop-filter: blur(var(--blur-radius)) saturate(1.6);
-  backdrop-filter: blur(var(--blur-radius)) saturate(1.6);
 }

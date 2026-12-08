@@ -12,12 +12,12 @@ export function GlassCard({
   interactive?: boolean;
   style?: CSSProperties;
 }) {
-  const ref = useCursorGlow<HTMLDivElement>();
+  const ref = useCursorGlow<HTMLDivElement>(interactive);
   return (
     <div
       ref={ref}
       style={style}
-      className={`glass ${interactive ? "glass-interactive glass-glow" : ""} ${className}`}
+      className={`glass-soft ${interactive ? "glass-interactive glass-glow" : ""} ${className}`}
     >
       {children}
     </div>
@@ -34,7 +34,7 @@ export function SectionTitle({
   extra?: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between mb-3">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-[13px] font-semibold tracking-wide opacity-60 uppercase">
         {title}
       </h2>
@@ -46,23 +46,30 @@ export function SectionTitle({
 export function GlassToggle({
   checked,
   onChange,
+  label,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
+  label: string;
+  disabled?: boolean;
 }) {
   return (
     <button
+      type="button"
       role="switch"
+      aria-label={label}
       aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-13 rounded-full transition-all duration-300 ${
+      className={`relative h-7 w-13 shrink-0 rounded-full transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50 ${
         checked ? "glass-active" : "glass-soft"
       }`}
     >
       <span
         className={`absolute top-0.5 h-6 w-6 rounded-full transition-all duration-300
         bg-white/95 shadow-[0_2px_8px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.9)]
-        backdrop-blur-sm ${checked ? "left-[26px]" : "left-0.5"}`}
+        ${checked ? "left-[26px]" : "left-0.5"}`}
       />
     </button>
   );
@@ -73,21 +80,24 @@ export function GlassSlider({
   min = 0,
   max = 100,
   onChange,
+  label,
 }: {
   value: number;
   min?: number;
   max?: number;
   onChange: (v: number) => void;
+  label: string;
 }) {
   const pct = ((value - min) / (max - min)) * 100;
   return (
-    <div className="relative h-7 w-40 glass-soft rounded-full overflow-hidden">
+    <div className="relative h-7 w-36 max-w-full glass-soft rounded-full overflow-hidden sm:w-40">
       <div
         className="absolute inset-y-0 left-0 rounded-full slider-fill"
         style={{ width: `calc(${pct}% )`, minWidth: 28 }}
       />
       <input
         type="range"
+        aria-label={label}
         min={min}
         max={max}
         value={value}

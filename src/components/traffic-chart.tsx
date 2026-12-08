@@ -1,81 +1,177 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import type { TrafficSample } from "../types";
 import { fmtSpeed, makeTrafficHistory, nextTraffic } from "../lib/mock";
 
-/**
- * The chart runs its own rAF loop and writes path data straight to the DOM,
- * so the 1-second sample rate still reads as a fluid curve without
- * re-rendering the React tree 60 times a second. Points ease toward their
- * target values (zashboard/metacubexd-style smooth streaming).
- */
-export function TrafficChart({ running }: { running: boolean }) {
+const WIDTH = 560;
+const HEIGHT = 150;
+const FRAME_MS = 1000 / 30;
+
+interface ChartState {
+  target: TrafficSample[];
+  display: TrafficSample[];
+  live: TrafficSample;
+}
+
+function createChartState(): ChartState {
+  const target = makeTrafficHistory();
+  return {
+    target,
+    display: target.map((sample) => ({ ...sample })),
+    live: { ...target[target.length - 1] },
+  };
+}
+
+export const TrafficChart = memo(function TrafficChart({
+  running,
+}: {
+  running: boolean;
+}) {
   const downLine = useRef<SVGPathElement>(null);
   const downArea = useRef<SVGPathElement>(null);
   const upLine = useRef<SVGPathElement>(null);
   const upArea = useRef<SVGPathElement>(null);
   const upText = useRef<HTMLDivElement>(null);
   const downText = useRef<HTMLDivElement>(null);
-  const state = useRef({
-    target: makeTrafficHistory(),
-    display: makeTrafficHistory().map((s) => ({ ...s })),
-    live: { up: 0, down: 0 },
-  });
+  const stateRef = useRef<ChartState | null>(null);
+  if (stateRef.current === null) stateRef.current = createChartState();
+  const state = stateRef.current;
 
   useEffect(() => {
-    const W = 560;
-    const H = 150;
-    const s = state.current;
-    let raf = 0;
-
-    const maxOf = (arr: TrafficSample[], key: "up" | "down", floor: number) =>
-      Math.max(...arr.map((v) => v[key]), floor);
-
-    const buildPath = (data: number[], max: number) => {
-      const step = W / Math.max(1, data.length - 1);
-      let line = `M 0,${(H - (data[0] / max) * H).toFixed(1)}`;
-      for (let i = 1; i < data.length; i++) {
-        const y0 = H - (data[i - 1] / max) * H;
-        const y1 = H - (data[i] / max) * H;
-        const cx = ((i - 1) * step + i * step) / 2;
-        line += ` C ${cx.toFixed(1)},${y0.toFixed(1)} ${cx.toFixed(1)},${y1.toFixed(1)} ${(i * step).toFixed(1)},${y1.toFixed(1)}`;
-      }
-      return { line, area: `${line} L ${W},${H} L 0,${H} Z` };
+    const setSpeedText = () => {
+      if (upText.current) upText.current.textContent = fmtSpeed(state.live.up);
+      if (downText.current) downText.current.textContent = fmtSpeed(state.live.down);
     };
 
-    const frame = () => {
-      if (!document.hidden) {
-        // ease every displayed point toward its target
-        for (let i = 0; i < s.target.length; i++) {
-          s.display[i].up += (s.target[i].up - s.display[i].up) * 0.09;
-          s.display[i].down += (s.target[i].down - s.display[i].down) * 0.09;
-        }
-        const downs = s.display.map((v) => v.down);
-        const ups = s.display.map((v) => v.up);
-        const d = buildPath(downs, maxOf(s.display, "down", 1e6));
-        const u = buildPath(ups, maxOf(s.display, "up", 1e5));
-        downLine.current?.setAttribute("d", d.line);
-        downArea.current?.setAttribute("d", d.area);
-        upLine.current?.setAttribute("d", u.line);
-        upArea.current?.setAttribute("d", u.area);
-        if (upText.current) upText.current.textContent = fmtSpeed(s.live.up);
-        if (downText.current) downText.current.textContent = fmtSpeed(s.live.down);
+    if (!running) {
+      state.live = { up: 0, down: 0 };
+      setSpeedText();
+      return;
+    }
+
+    let raf = 0;
+    let sampleTimer = 0;
+    let lastFrame = 0;
+    let disposed = false;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const maxOf = (key: "up" | "down", floor: number) => {
+      let max = floor;
+      for (let i = 0; i < state.display.length; i++) {
+        const value = state.display[i][key];
+        if (value > max) max = value;
       }
+      return max;
+    };
+
+    const buildPath = (key: "up" | "down", max: number) => {
+      const step = WIDTH / Math.max(1, state.display.length - 1);
+      let line = `M 0,${(HEIGHT - (state.display[0][key] / max) * HEIGHT).toFixed(1)}`;
+      for (let i = 1; i < state.display.length; i++) {
+        const y0 = HEIGHT - (state.display[i - 1][key] / max) * HEIGHT;
+        const y1 = HEIGHT - (state.display[i][key] / max) * HEIGHT;
+        const cx = ((i - 0.5) * step).toFixed(1);
+        line += ` C ${cx},${y0.toFixed(1)} ${cx},${y1.toFixed(1)} ${(i * step).toFixed(1)},${y1.toFixed(1)}`;
+      }
+      return { line, area: `${line} L ${WIDTH},${HEIGHT} L 0,${HEIGHT} Z` };
+    };
+
+    const render = () => {
+      const down = buildPath("down", maxOf("down", 1e6));
+      const up = buildPath("up", maxOf("up", 1e5));
+      downLine.current?.setAttribute("d", down.line);
+      downArea.current?.setAttribute("d", down.area);
+      upLine.current?.setAttribute("d", up.line);
+      upArea.current?.setAttribute("d", up.area);
+    };
+
+    const scheduleFrame = () => {
+      if (disposed || document.hidden || raf) return;
       raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
 
-    const sample = window.setInterval(() => {
-      if (document.hidden) return;
-      const next = nextTraffic(s.target[s.target.length - 1]);
-      s.live = next;
-      s.target = [...s.target.slice(1), next];
-    }, 1000);
+    const frame = (now: number) => {
+      raf = 0;
+      if (disposed || document.hidden) return;
+      if (lastFrame && now - lastFrame < FRAME_MS) {
+        scheduleFrame();
+        return;
+      }
+
+      const delta = lastFrame ? Math.min(now - lastFrame, 50) : FRAME_MS;
+      lastFrame = now;
+      const ease = reduceMotion ? 1 : 1 - Math.exp(-delta / 90);
+      let maxDelta = 0;
+      let maxTarget = 1;
+
+      for (let i = 0; i < state.display.length; i++) {
+        const display = state.display[i];
+        const target = state.target[i];
+        const upDelta = target.up - display.up;
+        const downDelta = target.down - display.down;
+        display.up += upDelta * ease;
+        display.down += downDelta * ease;
+        if (Math.abs(upDelta) > maxDelta) maxDelta = Math.abs(upDelta);
+        if (Math.abs(downDelta) > maxDelta) maxDelta = Math.abs(downDelta);
+        if (target.up > maxTarget) maxTarget = target.up;
+        if (target.down > maxTarget) maxTarget = target.down;
+      }
+
+      render();
+      if (maxDelta > Math.max(1, maxTarget * 0.01)) scheduleFrame();
+    };
+
+    const startAnimation = () => {
+      if (disposed || document.hidden || raf) return;
+      lastFrame = 0;
+      scheduleFrame();
+    };
+
+    const sample = () => {
+      if (disposed || document.hidden) return;
+      const next = nextTraffic(state.target[state.target.length - 1]);
+      state.target.copyWithin(0, 1);
+      state.target[state.target.length - 1] = next;
+      state.live = next;
+      setSpeedText();
+      startAnimation();
+    };
+
+    const stop = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      if (sampleTimer) window.clearInterval(sampleTimer);
+      sampleTimer = 0;
+    };
+
+    const start = () => {
+      if (disposed || document.hidden) return;
+      render();
+      setSpeedText();
+      if (!sampleTimer) sampleTimer = window.setInterval(sample, 1000);
+      startAnimation();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        sample();
+        start();
+      }
+    };
+
+    if (state.live.up === 0 && state.live.down === 0) {
+      state.live = { ...state.target[state.target.length - 1] };
+    }
+    start();
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
-      cancelAnimationFrame(raf);
-      clearInterval(sample);
+      disposed = true;
+      stop();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [running]);
+  }, [running, state]);
 
   return (
     <div className="relative">
@@ -108,33 +204,24 @@ export function TrafficChart({ running }: { running: boolean }) {
             <stop offset="0%" style={{ stopColor: "var(--accent)", stopOpacity: 0.4 }} />
             <stop offset="100%" style={{ stopColor: "var(--accent)", stopOpacity: 0 }} />
           </linearGradient>
-          <filter id="curve-glow" x="-20%" y="-40%" width="140%" height="180%">
-            <feGaussianBlur stdDeviation="3.5" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
         <path ref={downArea} fill="url(#grad-down)" />
         <path ref={upArea} fill="url(#grad-up)" />
         <path
           ref={downLine}
           fill="none"
-          className="stroke-[var(--accent-2)]"
+          className="traffic-line stroke-[var(--accent-2)]"
           strokeWidth="2.5"
           strokeLinecap="round"
-          filter="url(#curve-glow)"
         />
         <path
           ref={upLine}
           fill="none"
-          className="stroke-[var(--accent)]"
+          className="traffic-line stroke-[var(--accent)]"
           strokeWidth="2"
           strokeLinecap="round"
-          filter="url(#curve-glow)"
         />
       </svg>
     </div>
   );
-}
+});

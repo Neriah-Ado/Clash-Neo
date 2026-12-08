@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -40,6 +41,10 @@ export function VirtualList<T>({
   const [win, setWin] = useState({ start: 0, end: 0 });
   const frame = useRef(0);
   const sticky = useRef(true);
+  const scrollTop = useRef(0);
+  const previousItems = useRef(items);
+  const latestKeyOf = useRef(keyOf);
+  latestKeyOf.current = keyOf;
 
   const recompute = useCallback(() => {
     const el = viewport.current;
@@ -55,23 +60,60 @@ export function VirtualList<T>({
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const onScroll = () => {
-      sticky.current =
-        el.scrollTop + el.clientHeight >= el.scrollHeight - rowHeight * 2;
+    const scheduleRecompute = () => {
       if (!frame.current) {
-        frame.current = requestAnimationFrame(recompute);
+        frame.current = requestAnimationFrame(() => {
+          frame.current = 0;
+          recompute();
+        });
       }
     };
+    const onScroll = () => {
+      scrollTop.current = el.scrollTop;
+      sticky.current =
+        el.scrollTop + el.clientHeight >= el.scrollHeight - rowHeight * 2;
+      scheduleRecompute();
+    };
+    const onResize = scheduleRecompute;
     el.addEventListener("scroll", onScroll, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onResize);
+    observer?.observe(el);
     recompute();
     return () => {
       el.removeEventListener("scroll", onScroll);
+      observer?.disconnect();
       if (frame.current) {
         cancelAnimationFrame(frame.current);
         frame.current = 0;
       }
     };
   }, [recompute, rowHeight]);
+
+  // Keep the same row under the user's eyes when earlier rows are removed or
+  // the list is sorted. Native scroll anchoring is disabled below so this is
+  // the single source of truth (including overscan/filtered lists).
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const oldItems = previousItems.current;
+    const top = scrollTop.current;
+    if (oldItems !== items && oldItems.length && top > 0) {
+      const oldIndex = Math.min(oldItems.length - 1, Math.floor(top / rowHeight));
+      const oldItem = oldItems[oldIndex];
+      const key = latestKeyOf.current(oldItem, oldIndex);
+      const newIndex = items.findIndex((item, index) => latestKeyOf.current(item, index) === key);
+      if (newIndex >= 0) {
+        const nextTop = newIndex * rowHeight + (top % rowHeight);
+        if (Math.abs(nextTop - el.scrollTop) > 0.5) {
+          el.scrollTop = nextTop;
+          scrollTop.current = nextTop;
+          recompute();
+        }
+      }
+    }
+    scrollTop.current = el.scrollTop;
+    previousItems.current = items;
+  }, [items, rowHeight, recompute]);
 
   useEffect(() => {
     recompute();
@@ -82,7 +124,11 @@ export function VirtualList<T>({
   }, [items.length, recompute, tail]);
 
   return (
-    <div ref={viewport} className={`overflow-y-auto ${className}`}>
+    <div
+      ref={viewport}
+      className={`overflow-y-auto ${className}`}
+      style={{ overflowAnchor: "none" }}
+    >
       <div style={{ height: items.length * rowHeight, position: "relative" }}>
         {items
           .slice(win.start, Math.max(win.end, win.start))

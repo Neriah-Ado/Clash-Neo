@@ -2,9 +2,17 @@
 
 以 [clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev) 的界面信息架构为蓝本重建的**液态玻璃（Liquid Glass）风格**演示面板。
 
-- 技术栈：Vite + React 19 + TypeScript + Tailwind CSS v4 + Electron（安全加固壳）
+- 技术栈：Vite 8 + React 19 + TypeScript + Tailwind CSS v4 + Electron 45（安全加固壳）
 - 数据：本地模拟引擎（`src/lib/mock.ts`），全部服务函数按 Tauri `invoke()` 的形状封装，后续可逐个替换为真实内核调用
 - 许可：界面灵感来自 GPL-3.0 的 clash-verge-rev，本项目同样以 GPL-3.0 意图发布
+
+## V1.3.0 例行更新
+
+- **安全**：升级 Electron / electron-builder / Vite / React / Lucide 等依赖，并对构建链传递依赖加安全 override；官方 npm registry 审计 **0 漏洞**。CI 固定 Action commit、Node 版本，并启用严格安装脚本白名单。
+- **可靠性**：修复连接对象原地修改导致 memo 行不刷新、自动切换开关失效、订阅删除后侧栏不同步、测速跨订阅污染、空订阅崩溃、异步轮询重叠与卸载后更新等问题。
+- **性能与内存**：只让侧栏和主面板承担真实 `backdrop-filter`；流量图表限帧 30fps、后台/停机自动停帧、收敛后停止动画；连接页沿用虚拟滚动并增加窗口尺寸监听；首页改为读取聚合数据；节点卡片启用 `content-visibility`。
+- **操作页增强**：顶部模式/内核操作栏、连接关闭/暂停/筛选/排序、订阅内网地址开关与流量明细、独立延迟测试页、规则命中解释器、日志暂停/搜索/复制/导出。
+- **验证**：新增 Vitest 回归测试、版本一致性检查和 `npm audit --audit-level=low` 门禁。
 
 ## 运行
 
@@ -12,8 +20,10 @@
 npm install
 npm run dev            # http://127.0.0.1:5180
 npm run build          # 产物在 dist/
+npm test               # Vitest 回归测试
+npm run audit:ci       # 任意等级漏洞审计门禁
 npm run electron:dev   # 桌面壳运行
-npm run electron:build # 打包 Clash-Neo-1.0.0.exe（release/）
+npm run electron:build # 生成 x64/arm64 NSIS 安装包和 x64 便携版（release/）
 ```
 
 ## 页面
@@ -22,10 +32,11 @@ npm run electron:build # 打包 Clash-Neo-1.0.0.exe（release/）
 | --- | --- |
 | 首页 | 实时流量 SVG 曲线、核心状态、统计卡片 |
 | 代理 | 代理组侧栏、节点网格、延迟测速、手动选择 |
-| 连接 | 活动连接表、实时速率、搜索过滤 |
-| 规则 | 规则列表与搜索 |
-| 日志 | 实时日志流、级别过滤、自动滚动 |
-| 设置 | 深色模式、**磨砂强度 / 高光锐度 / 流动速度**三个材质滑杆（实时写 CSS 变量）、系统开关 |
+| 连接 | 活动连接表、实时速率、搜索/协议筛选、排序、单条/批量关闭、暂停 |
+| 规则 | 规则列表、搜索与域名/IP 命中解释器 |
+| 日志 | 实时日志流、级别/来源/关键词过滤、暂停、复制与导出 |
+| 测试 | 单节点/代理组/全部节点延迟诊断、进度与取消 |
+| 设置 | 深色模式、**磨砂强度 / 高光锐度 / 流动速度**三个材质滑杆（实时写 CSS 变量）、系统代理模拟开关 |
 
 ## 液态玻璃材质系统
 
@@ -53,14 +64,13 @@ npm run electron:build # 打包 Clash-Neo-1.0.0.exe（release/）
 
 结论：V1.0.0 以 mihomo 为目标内核不变；服务层为核心无关设计（`invoke()` 形状），更换内核只需替换适配层。
 
-## 发布产物（V1.2.0 起）
+## 发布产物（V1.3.0）
 
 | 文件 | 架构 | 说明 |
 | --- | --- | --- |
-| `Clash-Neo-Setup-1.2.0-x64.exe` | x64 | NSIS 安装包（主流 64 位 Windows） |
-| `Clash-Neo-Setup-1.2.0-ia32.exe` | x86 32 位 | 老旧 32 位系统 |
-| `Clash-Neo-Setup-1.2.0-arm64.exe` | ARM64 | Surface Pro X / 骁龙本等 |
-| `Clash-Neo-Portable-1.2.0-x64.exe` | x64 | 免安装便携版 |
+| `Clash-Neo-Setup-1.3.0-x64.exe` | x64 | NSIS 安装包（主流 64 位 Windows） |
+| `Clash-Neo-Setup-1.3.0-arm64.exe` | ARM64 | Surface Pro X / 骁龙本等 |
+| `Clash-Neo-Portable-1.3.0-x64.exe` | x64 | 免安装便携版 |
 
 全部经 GitHub Release 分发；exe 未做代码签名，SmartScreen 首次运行会提示。
 
@@ -73,9 +83,9 @@ npm run electron:build # 打包 Clash-Neo-1.0.0.exe（release/）
 ## 安全加固清单（V1.0.0 / V1.1.0 强化）
 
 - **CSP**：生产 HTML 携带严格 Content-Security-Policy（`script-src 'self'`、`object-src 'none'`、`base-uri 'none'`、`form-action 'none'`、`referrer: no-referrer`），杜绝注入脚本与远程代码；dev 由 vite 钩子按需放宽（HMR）
-- **Electron 壳加固**：`contextIsolation + sandbox` 开启、`nodeIntegration` 关闭、`devTools` 关闭；禁止一切页内导航与 `window.open`，外链一律移交系统浏览器
-- **供应链**：`npm audit` 0 漏洞；无 postinstall 依赖钩子（esbuild/electron 安装脚本经 allowScripts 显式批准）
-- **输入面**：订阅 URL 解析基于 `new URL()` 校验协议白名单；分享链接按 scheme 白名单过滤；React 默认转义，无 `dangerouslySetInnerHTML`
+- **Electron 壳加固**：Electron 45、`contextIsolation + sandbox` 开启、`nodeIntegration` 关闭、`devTools` 关闭；禁止一切页内导航/重定向与 `window.open`，外链经 URL 白名单校验后移交系统浏览器；加载失败、渲染进程崩溃与无响应均有恢复提示
+- **供应链**：官方 registry `npm audit --audit-level=low` 为 0 漏洞；CI 使用固定 Node 版本、Action commit SHA 与 `npm ci --strict-allow-scripts`，仅放行经审查的安装脚本
+- **输入面**：订阅 URL 基于 `new URL()` 校验协议、凭据与私网/回环/链路本地地址，默认阻止内网；分享链接限制 1 MiB、单条 8 KiB、单次 1000 节点；React 默认转义，无 `dangerouslySetInnerHTML`
 - **数据面**：演示项目零网络请求；V1.1.0 起双重强制——CSP `connect-src 'none'` + Electron 网络断路开关（渲染层只允许 `file://`，其余请求一律取消），订阅拉取的职责永远属于核心服务而非面板
 - **权限面**：拒绝全部 Electron 权限请求（摄像头/麦克风/通知/定位…）；应用菜单移除、单实例锁、`webviewTag`/`experimentalFeatures`/混合内容显式关闭
 - **接真实后端时**：建议沿用 Tauri/Electron 侧代理转发订阅请求，避免面板直连任意订阅源
@@ -118,7 +128,7 @@ mihomo 的 url-test 在全节点池里选最快，`香港` 选择器可能悄悄
 
 | 已知缺陷 | 本项目的对策 |
 | --- | --- |
-| [metacubexd#1277](https://github.com/MetaCubeX/metacubexd/issues/1277)：连接超过 3000 条后连接页卡死、内存涨满，只能重开标签页 | 连接页与日志页改用手写**固定行高虚拟滚动**（`src/components/virtual-list.tsx`）：无论多少条连接，DOM 里只有可视窗口 + 8 行 overscan。实测 2000 条连接仅渲染 23 行、全页 429 个 DOM 节点，DOM 规模与连接总数无关 |
+| [metacubexd#1277](https://github.com/MetaCubeX/metacubexd/issues/1277)：连接超过 3000 条后连接页卡死、内存涨满，只能重开标签页 | 连接页与日志页改用手写**固定行高虚拟滚动**（`src/components/virtual-list.tsx`）：无论多少条连接，DOM 里只有可视窗口 + 8 行 overscan。V1.3.0 在 2000 条连接下实测仅渲染 25 行，全页约 621 个 DOM 节点，DOM 规模与连接总数无关 |
 | [metacubexd#1987](https://github.com/MetaCubeX/metacubexd/issues/1987)：连接页实时刷新是最大 CPU 来源 | 行组件 `memo` + 稳定 id key（字节计数变化只重渲染对应行），滚动监听 passive + rAF 合帧，行容器 `contain: layout style paint` 限制重排范围 |
 | [sing-box#565](https://github.com/SagerNet/sing-box/issues/565)：面板流量统计与实际用量不一致 | 首页汇总与连接表**派生自同一个连接快照**（`mock.ts` 的单一连接存储），不存在两份各自累加的数据源 |
 | 连接 id 不稳定导致的整表闪烁（多仪表盘通病） | 连接在存储中以稳定 id 持久存在，每个 tick 只推进字节计数并做少量增删 |
@@ -142,16 +152,16 @@ mihomo 的 url-test 在全节点池里选最快，`香港` 选择器可能悄悄
 | 问题 | 处理 |
 | --- | --- |
 | 几十个小元素各带一层 `backdrop-filter`（节点卡、连接行、徽章） | 拆分材质层级：只有侧栏 + 主面板两块大面用真实磨砂，小元素用 `.glass-soft`（tint + 内描边，零采样成本），视觉不变 |
-| 流量曲线每秒整树重渲染 | 图表自带 rAF 循环，数据点向目标值缓动插值，路径直接写 DOM（`setAttribute`），每秒只更新一次 React 状态之外的部分 |
-| 后台标签页白白耗电 | 所有定时器/动画通过 `usePausableInterval` 与 `document.hidden` 检查暂停，回前台立即补一次采样 |
+| 流量曲线每秒整树重渲染 | 图表自带 rAF 循环，数据点向目标值缓动插值，路径直接写 DOM（`setAttribute`）；V1.3.0 限帧 30fps、收敛后停帧、停机/后台停采样，并移除动态路径 SVG 模糊 |
+| 后台标签页白白耗电 | 所有定时器/动画通过 `usePausableInterval` 与 `document.hidden` 检查暂停；异步轮询禁止重叠，回前台立即补一次采样 |
 | 鼠标高光导致频繁样式重算 | `useCursorGlow` 用 passive `pointermove` + rAF 节流，只写两个 CSS 变量，高光层只合成 opacity |
 | 列表滚动/切换卡顿 | 行组件 `React.memo`（连接行、节点卡、延迟徽章），规则/连接过滤 `useMemo` |
 | 低端机/无障碍 | `prefers-reduced-motion: reduce` 时停掉壁纸漂移、入场动画与光标高光 |
 
 ### 动画升级清单
 
-- **平滑曲线**：1 秒采样 + rAF 缓动插值，折线读起来是流动的而不是跳变的；曲线下加 `feGaussianBlur` 辉光
-- **入场瀑布**：页面切换与节点网格按 `:nth-child` 阶梯延迟浮入（带轻微过冲的弹簧曲线）
+- **平滑曲线**：1 秒采样 + rAF 缓动插值，折线读起来是流动的而不是跳变的；辉光改为静态 `drop-shadow`，避免动态路径每帧重新栅格化
+- **入场瀑布**：页面切换按 `:nth-child` 阶梯延迟浮入（带轻微过冲的弹簧曲线）；大节点网格不再同时启动上千个入场动画
 - **数字滚动**：统计卡数值用 rAF 三次缓出插值滚动到位
 - **光标追光**：玻璃卡上一枚跟随鼠标的镜面光斑，hover 淡入
 - **边缘折射**：主面板对背后壁纸做位移扭曲，最接近真实玻璃的观感（实验开关）

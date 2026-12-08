@@ -203,6 +203,10 @@ html[data-theme="re"] .liquid-wallpaper {
     inset 0 -1px 0 0 rgb(var(--glass-stroke) / 0.08);
 }
 
+.profile-switcher-menu {
+  position: absolute;
+}
+
 html.dark .glass {
   box-shadow:
     0 8px 32px rgb(0 0 0 / 0.4),
@@ -247,6 +251,11 @@ html.dark .glass {
 }
 
 /* Refraction pane styles live in public/glass.css (optimizer-safe). */
+
+/* Static soft glow for animated traffic curves; no per-path SVG filter. */
+.traffic-line {
+  filter: drop-shadow(0 0 4px var(--accent-glow));
+}
 
 /* Pointer-tracked specular bloom. JS writes --mx/--my in rAF; this layer
  * only ever composites opacity, never re-blurs. */
@@ -329,7 +338,7 @@ html.dark .glass-active {
 }
 
 /* Keyboard focus ring follows the theme accent */
-:where(button, input, [role="switch"]):focus-visible {
+:where(button, input, select, [role="switch"]):focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--accent-ring);
 }
@@ -403,6 +412,48 @@ html.dark .glass-active {
 .stagger > *:nth-child(6) { animation-delay: 225ms; }
 .stagger > *:nth-child(7) { animation-delay: 270ms; }
 .stagger > *:nth-child(n + 8) { animation-delay: 315ms; }
+
+@media (max-width: 640px) {
+  .app-sidebar {
+    width: 64px !important;
+    padding: 0.75rem 0.5rem;
+  }
+
+  .app-brand-text,
+  .nav-label,
+  .app-sidebar-footer,
+  .profile-switcher-label {
+    display: none;
+  }
+
+  .app-sidebar > div:first-child,
+  .app-sidebar nav button,
+  .app-sidebar .relative > button {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .app-sidebar .relative > button > svg:last-child {
+    display: none;
+  }
+
+  .app-sidebar .glass.absolute {
+    left: 3.5rem;
+    right: auto;
+    width: 220px;
+  }
+
+  .app-main {
+    padding: 0.75rem;
+  }
+}
+
+.app-hidden .liquid-wallpaper::before,
+.app-hidden .liquid-wallpaper::after,
+.app-hidden .pulse-dot {
+  animation-play-state: paused;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .liquid-wallpaper::before,

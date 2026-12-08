@@ -18,21 +18,22 @@ export function ToastHost() {
   const items = useSyncExternalStore(toast.subscribe, toast.current, toast.current);
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 w-80 pointer-events-none">
+    <div className="fixed bottom-4 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-80 flex-col gap-2 pointer-events-none" aria-live="polite" aria-atomic="false">
       {items.map((t) => {
         const Icon = icon[t.kind];
         return (
-          <div
+          <button
+            type="button"
             key={t.id}
             onClick={() => toast.dismiss(t.id)}
             className="glass glass-soft glass-interactive pointer-events-auto
-              flex items-center gap-3 px-4 py-3 text-sm cursor-pointer
+              flex w-full items-center gap-3 px-4 py-3 text-left text-sm cursor-pointer
               fade-rise"
             style={{ animationDuration: "0.35s" }}
           >
             <Icon size={16} className={`shrink-0 ${tone[t.kind]}`} />
             <span className="flex-1">{t.text}</span>
-          </div>
+          </button>
         );
       })}
     </div>

@@ -33,6 +33,9 @@ export interface ProxyGroup {
 export interface Connection {
   id: string;
   host: string;
+  destinationIP: string;
+  destinationPort: number;
+  process: string;
   rule: string;
   chain: string;
   network: "tcp" | "udp";
@@ -53,6 +56,7 @@ export interface LogEntry {
   id: string;
   time: string;
   level: "info" | "warning" | "error" | "debug";
+  source: "core" | "operation";
   payload: string;
 }
 
@@ -79,8 +83,31 @@ export interface Profile {
   upload: number; // bytes, mirrors the subscription-userinfo header
   download: number;
   total: number; // quota in bytes, 0 = unlimited
+  expire: number | null; // unix seconds, null = no expiry
+  trafficUpdatedAt: number;
   updatedAt: number;
   nodes: ProxyNode[];
+}
+
+export interface TestResult {
+  nodeId: string;
+  nodeName: string;
+  delay: number | null;
+  testedAt: number;
+}
+
+export interface RuleMatch {
+  input: string;
+  kind: "domain" | "ip";
+  rule: Rule | null;
+  policy: string;
+  reason: string;
+}
+
+export interface DailyUsage {
+  date: string;
+  upload: number;
+  download: number;
 }
 
 export type ThemeId = "light" | "dark" | "rhine" | "re";

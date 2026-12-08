@@ -1,6 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { GlassCard, GlassSlider, GlassToggle, SectionTitle } from "../components/glass";
-import type { AppSettings, ThemeId } from "../types";
+import type { AppSettings, ClashStatus, ThemeId } from "../types";
 
 const THEMES: Array<{ id: ThemeId; name: string; sub: string; bg: string; dot: string }> = [
   {
@@ -36,9 +36,18 @@ const THEMES: Array<{ id: ThemeId; name: string; sub: string; bg: string; dot: s
 interface Props {
   settings: AppSettings;
   onChange: (patch: Partial<AppSettings>) => void;
+  status: ClashStatus | null;
+  onSystemProxyChange: (enabled: boolean) => void;
+  systemProxyPending: boolean;
 }
 
-export function SettingsView({ settings, onChange }: Props) {
+export function SettingsView({
+  settings,
+  onChange,
+  status,
+  onSystemProxyChange,
+  systemProxyPending,
+}: Props) {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 fade-rise">
       <GlassCard className="p-5">
@@ -53,6 +62,7 @@ export function SettingsView({ settings, onChange }: Props) {
                   <button
                     key={t.id}
                     onClick={() => onChange({ theme: t.id })}
+                    aria-pressed={selected}
                     className={`rounded-2xl p-2.5 text-left transition-all duration-300 ${
                       selected ? "glass-active" : "glass-soft glass-interactive"
                     }`}
@@ -84,6 +94,7 @@ export function SettingsView({ settings, onChange }: Props) {
         <div className="space-y-5 text-sm">
           <Row label="磨砂强度" note={`${settings.glassStrength}%`}>
             <GlassSlider
+              label="磨砂强度"
               value={settings.glassStrength}
               min={4}
               max={60}
@@ -92,6 +103,7 @@ export function SettingsView({ settings, onChange }: Props) {
           </Row>
           <Row label="高光锐度" note={`${settings.specOpacity}%`}>
             <GlassSlider
+              label="高光锐度"
               value={settings.specOpacity}
               min={0}
               max={100}
@@ -100,12 +112,14 @@ export function SettingsView({ settings, onChange }: Props) {
           </Row>
           <Row label="边缘折射" note="实验特性 · SVG 位移贴图（仅 Chromium）">
             <GlassToggle
+              label="边缘折射"
               checked={settings.refraction}
               onChange={(v) => onChange({ refraction: v })}
             />
           </Row>
           <Row label="流动速度" note={`${settings.liquidSpeed}s`}>
             <GlassSlider
+              label="流动速度"
               value={settings.liquidSpeed}
               min={8}
               max={60}
@@ -114,6 +128,7 @@ export function SettingsView({ settings, onChange }: Props) {
           </Row>
           <Row label="高负载压测" note="2000 条模拟连接，验证虚拟滚动">
             <GlassToggle
+              label="高负载压测"
               checked={settings.stress}
               onChange={(v) => onChange({ stress: v })}
             />
@@ -128,19 +143,41 @@ export function SettingsView({ settings, onChange }: Props) {
       <GlassCard className="p-5 xl:col-span-2">
         <SectionTitle title="系统设置" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-          <div className="glass glass-soft rounded-2xl p-4 flex items-center justify-between">
+          <div className="glass glass-soft rounded-2xl p-4 flex items-center justify-between gap-4">
             <div>
               <div className="font-medium">系统代理</div>
-              <div className="text-xs opacity-50 mt-0.5">接管系统 HTTP/SOCKS 设置</div>
+              <div className="text-xs opacity-50 mt-0.5">
+                模拟操作 · 不修改系统代理设置
+              </div>
             </div>
-            <GlassToggle checked onChange={() => {}} />
+            <div
+              className={
+                systemProxyPending || !status?.running
+                  ? "pointer-events-none opacity-50"
+                  : undefined
+              }
+            >
+              <GlassToggle
+                label="系统代理"
+                disabled={!status?.running || systemProxyPending}
+                checked={status?.systemProxy ?? false}
+                onChange={(enabled) => {
+                  if (!status?.running || systemProxyPending) return;
+                  onSystemProxyChange(enabled);
+                }}
+              />
+            </div>
           </div>
-          <div className="glass glass-soft rounded-2xl p-4 flex items-center justify-between">
+          <div className="glass glass-soft rounded-2xl p-4 flex items-center justify-between gap-4">
             <div>
               <div className="font-medium">TUN 模式</div>
-              <div className="text-xs opacity-50 mt-0.5">虚拟网卡全局接管（演示）</div>
+              <div className="text-xs opacity-50 mt-0.5">
+                只读 · {status?.tunEnabled ? "已开启" : "未开启"}
+              </div>
             </div>
-            <GlassToggle checked={false} onChange={() => {}} />
+            <div className="pointer-events-none opacity-50" role="group" aria-label="TUN 模式只读">
+              <GlassToggle label="TUN 模式" disabled checked={status?.tunEnabled ?? false} onChange={() => {}} />
+            </div>
           </div>
         </div>
       </GlassCard>
@@ -158,8 +195,8 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0">
         <div className="font-medium">{label}</div>
         {note && <div className="text-xs opacity-50 mt-0.5 font-mono">{note}</div>}
       </div>

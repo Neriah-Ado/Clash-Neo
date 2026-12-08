@@ -3,35 +3,36 @@ import { Activity, Globe, Shield, Zap } from "lucide-react";
 import { GlassCard, SectionTitle } from "../components/glass";
 import { TrafficChart } from "../components/traffic-chart";
 import type { ClashStatus } from "../types";
-import { fetchConnections, fetchStatus, fmtBytes } from "../lib/mock";
+import { fetchConnectionTotals, fmtBytes } from "../lib/mock";
 import { useCountUp, usePausableInterval } from "../lib/hooks";
 
-export function HomeView() {
-  const [status, setStatus] = useState<ClashStatus | null>(null);
+export function HomeView({ status }: { status: ClashStatus | null }) {
   const [totals, setTotals] = useState({ conns: 0, up: 0, down: 0 });
 
-  usePausableInterval(() => {
-    fetchConnections().then((cs) => {
-      setTotals({
-        conns: cs.length,
-        up: cs.reduce((a, c) => a + c.up, 0),
-        down: cs.reduce((a, c) => a + c.down, 0),
-      });
-    });
-  }, 1200);
+  usePausableInterval(async () => {
+    setTotals(await fetchConnectionTotals());
+  }, 1200, !status?.running);
 
   useEffect(() => {
-    fetchStatus().then(setStatus);
-  }, []);
-
-  const conns = useCountUp(totals.conns);
-  const up = useCountUp(totals.up);
-  const down = useCountUp(totals.down);
+    if (!status?.running) setTotals({ conns: 0, up: 0, down: 0 });
+  }, [status?.running]);
 
   const stats = [
-    { icon: Activity, label: "活动连接", value: String(Math.round(conns)) },
-    { icon: Zap, label: "累计上传", value: fmtBytes(up) },
-    { icon: Globe, label: "累计下载", value: fmtBytes(down) },
+    {
+      icon: Activity,
+      label: "活动连接",
+      value: <AnimatedStatValue value={totals.conns} format="number" />,
+    },
+    {
+      icon: Zap,
+      label: "累计上传",
+      value: <AnimatedStatValue value={totals.up} format="bytes" />,
+    },
+    {
+      icon: Globe,
+      label: "累计下载",
+      value: <AnimatedStatValue value={totals.down} format="bytes" />,
+    },
     { icon: Shield, label: "内核", value: status?.coreVersion ?? "—" },
   ];
 
@@ -46,7 +47,7 @@ export function HomeView() {
         <SectionTitle title="核心状态" />
         <div className="space-y-3 text-sm">
           {[
-            ["运行状态", status?.running ? "● 运行中" : "○ 已停止"],
+            ["运行状态", status ? (status.running ? "● 运行中" : "○ 已停止") : "读取中"],
             ["出站模式", { rule: "规则", global: "全局", direct: "直连" }[status?.mode ?? "rule"]],
             ["TUN 模式", status?.tunEnabled ? "已开启" : "未开启"],
             ["系统代理", status?.systemProxy ? "已接管" : "未接管"],
@@ -77,4 +78,15 @@ export function HomeView() {
       ))}
     </div>
   );
+}
+
+function AnimatedStatValue({
+  value,
+  format,
+}: {
+  value: number;
+  format: "number" | "bytes";
+}) {
+  const animated = useCountUp(value);
+  return <>{format === "number" ? String(Math.round(animated)) : fmtBytes(animated)}</>;
 }
