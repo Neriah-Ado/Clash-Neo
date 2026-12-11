@@ -39,7 +39,7 @@ The current build uses local mock data. It does not connect to a real mihomo cor
 
 - Node.js `22.12.0` or newer.
 - npm `11.19.1` is recommended for reproducible installs.
-- Windows 10/11 x64 or ARM64 for the published desktop packages.
+- Windows 10/11 x64 or ARM64, or Linux x64/ARM64, for the published desktop packages.
 - A modern Chromium-based browser for web development.
 
 ## Installation
@@ -55,6 +55,17 @@ Download the latest assets from the [Releases page](https://github.com/Neriah-Ad
 | `Clash-Neo-Portable-<version>-x64.exe` | x64 | Portable build |
 
 The binaries are not commercially code-signed. Windows SmartScreen may display a warning on first launch.
+
+### Linux release
+
+| Asset | Architecture | Purpose |
+| --- | --- | --- |
+| `Clash-Neo-<version>-x86_64.AppImage` | x64 | Portable AppImage |
+| `Clash-Neo-<version>-amd64.deb` | x64 | Debian/Ubuntu package |
+| `Clash-Neo-<version>-arm64.AppImage` | ARM64 | Portable AppImage |
+| `Clash-Neo-<version>-arm64.deb` | ARM64 | Debian/Ubuntu package |
+
+Some Linux distributions require FUSE to run AppImage files. If AppImage cannot start, use the DEB package.
 
 ### From source
 
@@ -89,11 +100,12 @@ npm test                 # Vitest regression tests
 npm run test:coverage    # Coverage report
 npm run audit:ci         # Dependency audit gate
 npm run version:check    # Package/release version consistency
-npm run electron:dev     # Build and launch Electron
-npm run electron:build   # Windows packages in release/
+npm run electron:dev         # Build and launch Electron
+npm run electron:build       # Windows packages in release/
+npm run electron:build:linux # Linux AppImage/DEB packages in release/
 ```
 
-GitHub Actions runs the audit, version, coverage, build, Windows packaging, artifact verification, and packaged-app smoke jobs.
+GitHub Actions runs the audit, version, coverage, build, Windows/Linux packaging, artifact verification, and packaged-app smoke jobs.
 
 ## Project structure
 
@@ -110,7 +122,7 @@ scripts/        Release/version utilities
 
 - Production CSP disables remote connections, objects, forms, and base URI changes.
 - Electron uses context isolation, sandboxing, disabled Node integration, and denied permission requests.
-- Renderer network access is restricted to packaged local assets.
+- Renderer network access is restricted to normalized packaged assets inside `dist/`; UNC and out-of-app files are rejected.
 - External links are validated and opened by the system browser.
 - Subscription URLs reject credentials and private, loopback, or link-local destinations.
 - CI pins Node and Action versions, uses strict install-script allowlisting, and fails on any known dependency vulnerability.
@@ -118,7 +130,7 @@ scripts/        Release/version utilities
 
 ## Release artifacts
 
-Pushing a `v*` tag that matches `package.json` triggers the release workflow. The workflow builds and verifies Windows artifacts, generates SHA-256 checksums, and publishes a GitHub Release.
+Pushing a `v*` tag that matches `package.json` triggers the release workflow. The workflow builds and verifies Windows and Linux artifacts, generates SHA-256 checksums, and publishes a GitHub Release.
 
 ## License
 

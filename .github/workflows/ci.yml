@@ -68,3 +68,39 @@ jobs:
           name: clash-neo-windows
           path: release/*.exe
           if-no-files-found: error
+
+  package-linux:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: npm
+      - run: npm ci --strict-allow-scripts --registry=https://registry.npmjs.org
+      - run: npm run audit:ci -- --registry=https://registry.npmjs.org
+      - run: npm run version:check
+      - run: npm test
+      - name: Install Linux packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ruby ruby-dev build-essential xvfb
+          gem install fpm -v 1.17.0 --no-document
+      - run: npm run electron:build:linux -- --x64
+      - name: Verify Linux artifacts
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test -f "release/Clash-Neo-$version-x86_64.AppImage"
+          test -f "release/Clash-Neo-$version-amd64.deb"
+      - name: Smoke test packaged app
+        run: |
+          test -x release/linux-unpacked/clash-neo
+          CLASH_NEO_SMOKE=1 xvfb-run -a release/linux-unpacked/clash-neo
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: clash-neo-linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error

@@ -1,42 +1,21 @@
 const { app, BrowserWindow, Menu, dialog, shell } = require("electron");
 const path = require("node:path");
+const {
+  hardenContents,
+  isAllowedExternalUrl,
+  secureWebPreferences,
+} = require("./security.cjs");
 
+const distDir = path.join(__dirname, "..", "dist");
 let mainWindow = null;
 const smokeTest = process.env.CLASH_NEO_SMOKE === "1";
 if (smokeTest) app.commandLine.appendSwitch("disable-gpu");
 
-function safeExternalUrl(raw) {
-  try {
-    const url = new URL(raw);
-    return /^https?:$/.test(url.protocol) && !url.username && !url.password
-      ? url.toString()
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 function openExternal(raw) {
-  const url = safeExternalUrl(raw);
-  if (!url) return;
-  void shell.openExternal(url).catch(() => {
+  if (!isAllowedExternalUrl(raw)) return;
+  void shell.openExternal(raw).catch(() => {
     dialog.showErrorBox("无法打开浏览器", "系统未能打开外部链接。");
   });
-}
-
-function hardenContents(contents) {
-  const session = contents.session;
-  session.webRequest.onBeforeRequest((details, callback) => {
-    callback({ cancel: !details.url.startsWith("file://") });
-  });
-  session.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
-  session.setPermissionCheckHandler(() => false);
-  contents.setWindowOpenHandler(({ url }) => {
-    openExternal(url);
-    return { action: "deny" };
-  });
-  contents.on("will-navigate", (event) => event.preventDefault());
-  contents.on("will-redirect", (event) => event.preventDefault());
 }
 
 function createWindow() {
@@ -48,18 +27,7 @@ function createWindow() {
     autoHideMenuBar: true,
     backgroundColor: "#0b0e1a",
     title: "Clash-Neo",
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      nodeIntegrationInWorker: false,
-      sandbox: true,
-      spellcheck: false,
-      devTools: false,
-      webviewTag: false,
-      experimentalFeatures: false,
-      allowRunningInsecureContent: false,
-      safeDialogs: true,
-    },
+    webPreferences: secureWebPreferences(),
   });
 
   win.webContents.once("did-finish-load", () => {
@@ -97,7 +65,7 @@ function createWindow() {
   });
 
   void win
-    .loadFile(path.join(__dirname, "..", "dist", "index.html"))
+    .loadFile(path.join(distDir, "index.html"))
     .catch((error) => {
       dialog.showErrorBox("Clash-Neo 启动失败", String(error));
       app.quit();
@@ -118,7 +86,9 @@ if (!gotLock) {
   app.whenReady()
     .then(() => {
       Menu.setApplicationMenu(null);
-      app.on("web-contents-created", (_event, contents) => hardenContents(contents));
+      app.on("web-contents-created", (_event, contents) => {
+        hardenContents(contents, { distDir, openExternal });
+      });
       mainWindow = createWindow();
     })
     .catch((error) => {

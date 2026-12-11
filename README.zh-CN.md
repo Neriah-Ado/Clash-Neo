@@ -39,7 +39,7 @@ Clash-Neo 是一个参考 [clash-verge-rev](https://github.com/clash-verge-rev/c
 
 - Node.js `22.12.0` 或更高版本。
 - 建议使用 npm `11.19.1`，以便获得可复现的安装结果。
-- 已发布的桌面包支持 Windows 10/11 x64 与 ARM64。
+- 已发布的桌面包支持 Windows 10/11 x64、ARM64，以及 Linux x64、ARM64。
 - Web 开发环境需要使用现代 Chromium 浏览器。
 
 ## 安装
@@ -55,6 +55,17 @@ Clash-Neo 是一个参考 [clash-verge-rev](https://github.com/clash-verge-rev/c
 | `Clash-Neo-Portable-<version>-x64.exe` | x64 | 免安装便携版 |
 
 当前二进制未进行商业代码签名，Windows 首次运行时可能显示 SmartScreen 提示。
+
+### Linux 发行版
+
+| 文件 | 架构 | 用途 |
+| --- | --- | --- |
+| `Clash-Neo-<version>-x86_64.AppImage` | x64 | 便携 AppImage |
+| `Clash-Neo-<version>-amd64.deb` | x64 | Debian/Ubuntu 安装包 |
+| `Clash-Neo-<version>-arm64.AppImage` | ARM64 | 便携 AppImage |
+| `Clash-Neo-<version>-arm64.deb` | ARM64 | Debian/Ubuntu 安装包 |
+
+部分 Linux 发行版运行 AppImage 需要 FUSE。若 AppImage 无法启动，请使用 DEB 安装包。
 
 ### 从源码构建
 
@@ -89,11 +100,12 @@ npm test                 # Vitest 回归测试
 npm run test:coverage    # 覆盖率报告
 npm run audit:ci         # 依赖审计门禁
 npm run version:check    # 包版本与发布版本一致性检查
-npm run electron:dev     # 构建并启动 Electron
-npm run electron:build   # Windows 产物输出到 release/
+npm run electron:dev         # 构建并启动 Electron
+npm run electron:build       # Windows 产物输出到 release/
+npm run electron:build:linux # Linux AppImage/DEB 产物输出到 release/
 ```
 
-GitHub Actions 会执行依赖审计、版本检查、覆盖率、构建、Windows 打包、产物校验与打包后冒烟测试。
+GitHub Actions 会执行依赖审计、版本检查、覆盖率、构建、Windows/Linux 打包、产物校验与打包后冒烟测试。
 
 ## 项目结构
 
@@ -110,7 +122,7 @@ scripts/        发布与版本工具
 
 - 生产 CSP 禁止远程连接、对象、表单提交与 Base URI 变更。
 - Electron 启用上下文隔离与沙箱，关闭 Node 集成，并拒绝权限请求。
-- 渲染层网络访问仅限打包后的本地资源。
+- 渲染层网络访问仅限 `dist/` 内规范化后的打包资源，拒绝 UNC 与应用外文件。
 - 外部链接经过校验后交由系统浏览器打开。
 - 订阅 URL 拒绝凭据、私网、回环与链路本地地址。
 - CI 固定 Node 与 Action 版本，启用严格安装脚本白名单，并在存在已知依赖漏洞时失败。
@@ -118,7 +130,7 @@ scripts/        发布与版本工具
 
 ## 发布产物
 
-推送与 `package.json` 版本一致的 `v*` 标签会触发发布工作流。工作流会构建并校验 Windows 产物、生成 SHA-256 校验值，并发布 GitHub Release。
+推送与 `package.json` 版本一致的 `v*` 标签会触发发布工作流。工作流会构建并校验 Windows 与 Linux 产物、生成 SHA-256 校验值，并发布 GitHub Release。
 
 ## 许可
 
